@@ -1,0 +1,170 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+// Looking for ways to speed up your queries, or scale easily with your serverless or edge functions?
+// Try Prisma Accelerate: https://pris.ly/cli/accelerate-init
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "mongodb"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id             String      @id @default(auto()) @map("_id") @db.ObjectId
+  email          String      @unique
+  password       String
+  name           String
+  phoneNumber    String?
+  profilePicture String?
+  role           UserRole    @default(CITIZEN)
+  department     Department? @relation(fields: [departmentId], references: [id])
+  departmentId   String?     @db.ObjectId
+  createdAt      DateTime    @default(now())
+  updatedAt      DateTime    @updatedAt
+  reports        Report[]    @relation("reporter")
+  assignedIssues Report[]    @relation("assignee")
+  comments       Comment[]
+}
+
+enum UserRole {
+  ADMIN
+  DEPARTMENT_MANAGER
+  STAFF
+  CITIZEN
+}
+
+model Department {
+  id          String     @id @default(auto()) @map("_id") @db.ObjectId
+  name        String     @unique
+  description String?
+  staff       User[]
+  categories  Category[]
+  createdAt   DateTime   @default(now())
+  updatedAt   DateTime   @updatedAt
+}
+
+model Category {
+  id           String     @id @default(auto()) @map("_id") @db.ObjectId
+  name         String     @unique
+  description  String?
+  department   Department @relation(fields: [departmentId], references: [id])
+  departmentId String     @db.ObjectId
+  reports      Report[]
+  createdAt    DateTime   @default(now())
+  updatedAt    DateTime   @updatedAt
+}
+
+model Report {
+  id            String         @id @default(auto()) @map("_id") @db.ObjectId
+  title         String
+  description   String
+  location      Location
+  media         Media[]
+  status        ReportStatus   @default(SUBMITTED)
+  priority      Priority       @default(MEDIUM)
+  category      Category       @relation(fields: [categoryId], references: [id])
+  categoryId    String         @db.ObjectId
+  reporter      User           @relation("reporter", fields: [reporterId], references: [id])
+  reporterId    String         @db.ObjectId
+  assignee      User?          @relation("assignee", fields: [assigneeId], references: [id])
+  assigneeId    String?        @db.ObjectId
+  upvotes       Int            @default(0)
+  comments      Comment[]
+  statusHistory StatusChange[]
+  createdAt     DateTime       @default(now())
+  updatedAt     DateTime       @updatedAt
+}
+
+type Location {
+  latitude   Float
+  longitude  Float
+  address    String?
+  city       String?
+  state      String?
+  postalCode String?
+  country    String?
+}
+
+type Media {
+  url         String
+  type        MediaType
+  description String?
+  uploadedAt  DateTime  @default(now())
+}
+
+enum MediaType {
+  IMAGE
+  VIDEO
+  AUDIO
+  DOCUMENT
+}
+
+enum ReportStatus {
+  SUBMITTED
+  UNDER_REVIEW
+  ASSIGNED
+  IN_PROGRESS
+  RESOLVED
+  CLOSED
+  REJECTED
+}
+
+enum Priority {
+  LOW
+  MEDIUM
+  HIGH
+  URGENT
+}
+
+model Comment {
+  id        String   @id @default(auto()) @map("_id") @db.ObjectId
+  content   String
+  report    Report   @relation(fields: [reportId], references: [id])
+  reportId  String   @db.ObjectId
+  user      User     @relation(fields: [userId], references: [id])
+  userId    String   @db.ObjectId
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model StatusChange {
+  id         String       @id @default(auto()) @map("_id") @db.ObjectId
+  report     Report       @relation(fields: [reportId], references: [id])
+  reportId   String       @db.ObjectId
+  fromStatus ReportStatus
+  toStatus   ReportStatus
+  note       String?
+  changedAt  DateTime     @default(now())
+}
+
+model Notification {
+  id          String           @id @default(auto()) @map("_id") @db.ObjectId
+  userId      String           @db.ObjectId
+  type        NotificationType
+  content     String
+  referenceId String?          @db.ObjectId
+  isRead      Boolean          @default(false)
+  createdAt   DateTime         @default(now())
+}
+
+enum NotificationType {
+  REPORT_STATUS_CHANGE
+  REPORT_ASSIGNMENT
+  COMMENT
+  SYSTEM
+}
+
+model Analytics {
+  id                String   @id @default(auto()) @map("_id") @db.ObjectId
+  date              DateTime @default(now())
+  totalReports      Int      @default(0)
+  resolvedReports   Int      @default(0)
+  pendingReports    Int      @default(0)
+  avgResolutionTime Float? //in hours
+  reportsByCategory Json? //json object with category count
+  reportsByLocation Json? //json object with location data
+}
